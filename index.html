@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador Eléctrico Automotriz Completo</title>
+
+<style>
+    :root {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --accent: #fbbf24;
+        --danger: #ef4444;
+        --wiper-color: #94a3b8;
+    }
+
+    body {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        background: var(--bg);
+        color: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+    }
+
+    .display-voltaje {
+        background: #000;
+        color: #34d399;
+        padding: 10px 25px;
+        border-radius: 10px;
+        font-family: 'Courier New', monospace;
+        font-size: 1.8rem;
+        border: 2px solid #334155;
+        margin-bottom: 15px;
+        box-shadow: inset 0 0 10px #065f46;
+        text-align: center;
+    }
+
+    .tablero {
+        background: var(--panel);
+        width: 100%;
+        max-width: 650px;
+        padding: 20px;
+        border-radius: 24px;
+        box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .seccion {
+        background: rgba(255,255,255,0.03);
+        padding: 12px;
+        border-radius: 15px;
+        border: 1px solid rgba(255,255,255,0.1);
+        text-align: center;
+        position: relative;
+    }
+
+    .full-width { grid-column: span 2; }
+
+    .titulo {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #94a3b8;
+        display: block;
+        margin-bottom: 8px;
+    }
+
+    /* Botones */
+    .btn {
+        width: 100%;
+        padding: 10px;
+        border-radius: 8px;
+        border: none;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.2s;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+    }
+
+    .btn:active { transform: scale(0.96); }
+    .btn-gray { background: #475569; color: white; }
+    .btn-blue { background: #2563eb; color: white; }
+    .btn-red { background: #dc2626; color: white; }
+    .btn-green { background: #059669; color: white; }
+    .btn-horn { background: #f97316; color: white; }
+
+    /* Animación Limpiaparabrisas */
+    .windshield {
+        width: 120px;
+        height: 40px;
+        background: #334155;
+        margin: 10px auto;
+        border-radius: 5px 5px 0 0;
+        position: relative;
+        overflow: hidden;
+        border-bottom: 3px solid #1e293b;
+    }
+
+    .wiper-blade {
+        width: 60px;
+        height: 3px;
+        background: var(--wiper-color);
+        position: absolute;
+        bottom: 0;
+        left: 10px;
+        transform-origin: left;
+        transform: rotate(0deg);
+    }
+
+    .wiper-slow { animation: sweep 2s infinite ease-in-out; }
+    .wiper-fast { animation: sweep 0.8s infinite ease-in-out; }
+
+    @keyframes sweep {
+        0%, 100% { transform: rotate(0deg); }
+        50% { transform: rotate(140deg); }
+    }
+
+    /* Luces */
+    .luz { border-radius: 50%; display: inline-block; transition: 0.3s; background: #334155; }
+    .faro { width: 35px; height: 35px; margin: 5px; }
+    .luz-medias { background: #854d0e; box-shadow: 0 0 10px #eab308; }
+    .luz-bajas { background: #fef08a; box-shadow: 0 0 20px #fef08a; }
+    .luz-altas { background: #60a5fa; box-shadow: 0 0 35px #60a5fa; }
+    
+    .intermitente { width: 20px; height: 20px; margin: 5px; }
+    .on-ambar { background: #f59e0b; box-shadow: 0 0 15px #f59e0b; animation: blink 0.6s infinite; }
+
+    @keyframes blink { 50% { opacity: 0.2; } }
+
+    .rele-tag {
+        font-size: 9px;
+        font-family: monospace;
+        color: #64748b;
+        margin-top: 5px;
+    }
+    .active-tag { color: #4ade80; text-shadow: 0 0 5px #4ade80; }
+
+    /* Efecto de Sonido Visual para Bocina */
+    .horn-wave {
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        width: 10px; height: 10px;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .horn-active { animation: ripple 0.5s infinite; }
+    @keyframes ripple {
+        0% { width: 40px; height: 40px; opacity: 1; }
+        100% { width: 100px; height: 100px; opacity: 0; }
+    }
+</style>
+</head>
+<body>
+
+    <div class="display-voltaje">
+        <span id="voltaje">12.60</span> V
+    </div>
+
+    <div class="tablero">
+        <div class="seccion full-width">
+            <span class="titulo">Módulo de Energía</span>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-gray" onclick="toggleIgnition()">🔑 Switch</button>
+                <button class="btn btn-green" onclick="toggleEngine()">🚀 Motor</button>
+            </div>
+        </div>
+
+        <div class="seccion">
+            <span class="titulo">Faros</span>
+            <button class="btn btn-blue" onclick="cycleLights()">💡 <span id="txtLuces">OFF</span></button>
+            <div id="faroL" class="luz faro"></div>
+            <div id="faroR" class="luz faro"></div>
+            <div class="rele-tag" id="releFaros">RELÉ LUCES: OFF</div>
+        </div>
+
+        <div class="seccion">
+            <span class="titulo">Direccionales</span>
+            <div style="display: flex; gap: 4px;">
+                <button class="btn btn-gray" onclick="toggleTurn('L')">◀</button>
+                <button class="btn btn-red" onclick="toggleHazards()">⚠️</button>
+                <button class="btn btn-gray" onclick="toggleTurn('R')">▶</button>
+            </div>
+            <div id="indL" class="luz intermitente"></div>
+            <div id="indR" class="luz intermitente"></div>
+            <div class="rele-tag" id="releFlash">FLASHER: OFF</div>
+        </div>
+
+        <div class="seccion">
+            <span class="titulo">Parabrisas</span>
+            <button class="btn btn-gray" onclick="cycleWiper()">🌧 Vel: <span id="txtWiper">OFF</span></button>
+            <div class="windshield">
+                <div id="wiperBlade" class="wiper-blade"></div>
+            </div>
+            <div class="rele-tag" id="releWiper">RELÉ WIPER: OFF</div>
+        </div>
+
+        <div class="seccion">
+            <span class="titulo">Bocina (Claxon)</span>
+            <div id="hornWave" class="horn-wave"></div>
+            <button class="btn btn-horn" 
+                    onmousedown="hornControl(true)" 
+                    onmouseup="hornControl(false)"
+                    ontouchstart="hornControl(true)"
+                    ontouchend="hornControl(false)">📢 PRESIONAR</button>
+            <p style="font-size: 10px; margin-top: 10px; color: #64748b;">Relé de alto consumo</p>
+            <div class="rele-tag" id="releHorn">RELÉ BOCINA: OFF</div>
+        </div>
+
+        <div class="seccion full-width">
+            <p style="font-size: 12px; color: #64748b; margin: 0;">
+                Simulación técnica: La carga de los componentes afecta el voltaje de la batería. 
+                El alternador compensa la carga cuando el motor está encendido.
+            </p>
+        </div>
+    </div>
+    
+
+<script>
+    let ignition = false;
+    let engine = false;
+    let lightMode = 0; // 0:off, 1:medias, 2:bajas, 3:altas
+    let turnSide = null;
+    let wiperMode = 0; // 0:off, 1:slow, 2:fast
+    let hornActive = false;
+
+    function updateSystem() {
+        if (!ignition) {
+            document.getElementById("voltaje").textContent = "0.00";
+            resetUI();
+            return;
+        }
+
+        let consumption = 0;
+        if (lightMode === 1) consumption += 0.15;
+        if (lightMode === 2) consumption += 0.45;
+        if (lightMode === 3) consumption += 0.85;
+        if (turnSide) consumption += 0.25;
+        if (wiperMode === 1) consumption += 0.30;
+        if (wiperMode === 2) consumption += 0.60;
+        if (hornActive) consumption += 1.20; // La bocina es la que más gasta
+
+        let currentVolt = (engine ? 14.2 : 12.6) - consumption;
+        document.getElementById("voltaje").textContent = currentVolt.toFixed(2);
+
+        // UI Luces
+        const fL = document.getElementById("faroL");
+        const fR = document.getElementById("faroR");
+        fL.className = fR.className = "luz faro";
+        if(lightMode === 1) { fL.classList.add('luz-medias'); fR.classList.add('luz-medias'); }
+        if(lightMode === 2) { fL.classList.add('luz-bajas'); fR.classList.add('luz-bajas'); }
+        if(lightMode === 3) { fL.classList.add('luz-altas'); fR.classList.add('luz-altas'); }
+        document.getElementById("txtLuces").textContent = ["OFF", "MED", "BAJ", "ALT"][lightMode];
+        document.getElementById("releFaros").className = "rele-tag " + (lightMode > 0 ? "active-tag" : "");
+
+        // UI Wiper
+        const blade = document.getElementById("wiperBlade");
+        blade.className = "wiper-blade";
+        if(wiperMode === 1) blade.classList.add("wiper-slow");
+        if(wiperMode === 2) blade.classList.add("wiper-fast");
+        document.getElementById("txtWiper").textContent = ["OFF", "LENT", "RÁP"][wiperMode];
+        document.getElementById("releWiper").className = "rele-tag " + (wiperMode > 0 ? "active-tag" : "");
+
+        // UI Horn
+        document.getElementById("hornWave").className = "horn-wave " + (hornActive ? "horn-active" : "");
+        document.getElementById("releHorn").className = "rele-tag " + (hornActive ? "active-tag" : "");
+        document.getElementById("releHorn").textContent = "RELÉ BOCINA: " + (hornActive ? "CLOSED" : "OFF");
+
+        // UI Turn
+        document.getElementById("indL").className = "luz intermitente " + ((turnSide === 'L' || turnSide === 'H') ? "on-ambar" : "");
+        document.getElementById("indR").className = "luz intermitente " + ((turnSide === 'R' || turnSide === 'H') ? "on-ambar" : "");
+    }
+
+    function toggleIgnition() {
+        ignition = !ignition;
+        if (!ignition) { engine = false; resetUI(); }
+        updateSystem();
+    }
+
+    function toggleEngine() {
+        if (!ignition) return;
+        engine = !engine;
+        updateSystem();
+    }
+
+    function cycleLights() {
+        if (!ignition) return;
+        lightMode = (lightMode + 1) % 4;
+        updateSystem();
+    }
+
+    function cycleWiper() {
+        if (!ignition) return;
+        wiperMode = (wiperMode + 1) % 3;
+        updateSystem();
+    }
+
+    function hornControl(state) {
+        if (!ignition) return;
+        hornActive = state;
+        updateSystem();
+    }
+
+    function toggleTurn(side) {
+        if (!ignition) return;
+        turnSide = (turnSide === side) ? null : side;
+        updateSystem();
+    }
+
+    function toggleHazards() {
+        if (!ignition) return;
+        turnSide = (turnSide === 'H') ? null : 'H';
+        updateSystem();
+    }
+
+    function resetUI() {
+        lightMode = 0; turnSide = null; wiperMode = 0; hornActive = false;
+        document.querySelectorAll('.luz').forEach(l => l.className = l.classList.contains('faro') ? 'luz faro' : 'luz intermitente');
+        document.getElementById("wiperBlade").className = "wiper-blade";
+        document.querySelectorAll('.rele-tag').forEach(r => r.className = "rele-tag");
+    }
+
+    // Intervalo para actualizar el voltaje en tiempo real si hay cambios
+    setInterval(updateSystem, 100);
+</script>
+</body>
+</html>
